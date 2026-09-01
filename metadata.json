@@ -1,0 +1,6 @@
+{
+  "name": "Rendición de Fondos",
+  "description": "Aplicación para rendición de gastos con captura de boletas, reportes PDF automáticos con imágenes de respaldos y exportación a Excel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
