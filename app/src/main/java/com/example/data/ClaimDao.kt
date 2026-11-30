@@ -57,4 +57,10 @@ interface ClaimDao {
 
     @Query("SELECT COUNT(*) FROM rendiciones WHERE LOWER(TRIM(employeeName)) = LOWER(TRIM(:employeeName))")
     suspend fun getClaimCountByEmployee(employeeName: String): Int
+
+    @Query("SELECT COUNT(*) FROM rendiciones WHERE LOWER(TRIM(employeeName)) = LOWER(TRIM(:employeeName)) AND LOWER(TRIM(costCenter)) = LOWER(TRIM(:costCenter))")
+    suspend fun getClaimCountByEmployeeAndCompany(employeeName: String, costCenter: String): Int
+
+    @Query("SELECT claimNumber FROM rendiciones WHERE claimNumber LIKE :prefix || '%'")
+    suspend fun getClaimNumbersWithPrefix(prefix: String): List<String>
 }

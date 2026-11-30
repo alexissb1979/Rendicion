@@ -68,6 +68,14 @@ class ClaimRepository(private val claimDao: ClaimDao, private val context: Conte
         return claimDao.getClaimCountByEmployee(employeeName)
     }
 
+    suspend fun getClaimCountByEmployeeAndCompany(employeeName: String, costCenter: String): Int {
+        return claimDao.getClaimCountByEmployeeAndCompany(employeeName, costCenter)
+    }
+
+    suspend fun getClaimNumbersWithPrefix(prefix: String): List<String> {
+        return claimDao.getClaimNumbersWithPrefix(prefix)
+    }
+
     suspend fun getClaimByNumber(claimNumber: String): ClaimEntity? {
         return claimDao.getClaimByNumberSuspend(claimNumber)
     }
@@ -102,7 +110,7 @@ class ClaimRepository(private val claimDao: ClaimDao, private val context: Conte
 
             val claim1Id = claimDao.insertClaim(
                 ClaimEntity(
-                    claimNumber = "REND-CM-0001",
+                    claimNumber = "REND-CM-ANTKO-001",
                     title = "Gira Comercial Zona Sur - Puerto Montt",
                     employeeName = "Carlos Mendoza",
                     costCenter = "Antko",
@@ -146,7 +154,7 @@ class ClaimRepository(private val claimDao: ClaimDao, private val context: Conte
 
             val claim2Id = claimDao.insertClaim(
                 ClaimEntity(
-                    claimNumber = "REND-AMS-0001",
+                    claimNumber = "REND-AMS-WATERFLOW-001",
                     title = "Insumos Oficina y Materiales Taller",
                     employeeName = "Ana María Silva",
                     costCenter = "Waterflow",

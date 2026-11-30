@@ -1,8 +1,6 @@
 package com.example.ui
 
 import android.Manifest
-import android.app.DatePickerDialog
-import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
@@ -35,7 +33,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Refresh
@@ -53,7 +50,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -73,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -94,10 +91,6 @@ import com.example.utils.ImageUtils
 import com.example.utils.ReceiptScanner
 import kotlinx.coroutines.launch
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -132,22 +125,7 @@ fun ExpenseItemDialog(
     var imageUri by remember { mutableStateOf(itemToEdit?.imageUri) }
     var notes by remember { mutableStateOf(itemToEdit?.notes ?: "") }
     var dateMillis by remember { mutableStateOf(itemToEdit?.dateMillis ?: System.currentTimeMillis()) }
-
-    val calendar = Calendar.getInstance().apply { timeInMillis = dateMillis }
-    val datePickerDialog = DatePickerDialog(
-        context,
-        { _, year, month, dayOfMonth ->
-            val cal = Calendar.getInstance().apply {
-                set(Calendar.YEAR, year)
-                set(Calendar.MONTH, month)
-                set(Calendar.DAY_OF_MONTH, dayOfMonth)
-            }
-            dateMillis = cal.timeInMillis
-        },
-        calendar.get(Calendar.YEAR),
-        calendar.get(Calendar.MONTH),
-        calendar.get(Calendar.DAY_OF_MONTH)
-    )
+    var isDateValid by remember { mutableStateOf(true) }
 
     var categoryExpanded by remember { mutableStateOf(false) }
     var isScanning by remember { mutableStateOf(false) }
@@ -746,35 +724,13 @@ fun ExpenseItemDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Date of Document Field
-                OutlinedCard(
-                    onClick = { datePickerDialog.show() },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DateRange,
-                            contentDescription = "Fecha del Documento",
-                            tint = PrimaryBlue,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text("Fecha del Documento *", fontSize = 11.sp, color = Slate600)
-                            Text(
-                                text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(dateMillis)),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = Slate900
-                            )
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text("Cambiar", fontSize = 12.sp, color = PrimaryBlue, fontWeight = FontWeight.Bold)
-                    }
-                }
+                ManualDateInputField(
+                    dateMillis = dateMillis,
+                    onDateMillisChange = { dateMillis = it },
+                    onValidationChange = { isDateValid = it },
+                    label = "Fecha del Documento *",
+                    testTag = "expense_date_input"
+                )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -823,7 +779,8 @@ fun ExpenseItemDialog(
                         dateMillis
                     )
                 },
-                enabled = validAmount && validSupplier && validDocNo && !isScanning
+                enabled = validAmount && validSupplier && validDocNo && isDateValid && !isScanning,
+                modifier = Modifier.testTag("save_expense_button")
             ) {
                 Text(if (itemToEdit == null) "Agregar a Rendición" else "Guardar Cambios")
             }

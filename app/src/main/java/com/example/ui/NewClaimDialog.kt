@@ -1,7 +1,5 @@
 package com.example.ui
 
-import android.app.DatePickerDialog
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,11 +8,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
@@ -23,7 +21,6 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,12 +45,9 @@ import com.example.ui.theme.Slate900
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +56,6 @@ fun NewClaimDialog(
     onDismiss: () -> Unit,
     onCreate: (title: String, employee: String, companyName: String, department: String, notes: String, hasAdvance: Boolean, advanceAmount: Double, dateMillis: Long) -> Unit
 ) {
-    val context = LocalContext.current
     val companiesList by viewModel.companies.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val claimsList by viewModel.claimsList.collectAsStateWithLifecycle()
@@ -83,22 +76,7 @@ fun NewClaimDialog(
     var department by remember { mutableStateOf(deptDefault) }
     var notes by remember { mutableStateOf("") }
     var dateMillis by remember { mutableStateOf(System.currentTimeMillis()) }
-
-    val calendar = Calendar.getInstance().apply { timeInMillis = dateMillis }
-    val datePickerDialog = DatePickerDialog(
-        context,
-        { _, year, month, dayOfMonth ->
-            val cal = Calendar.getInstance().apply {
-                set(Calendar.YEAR, year)
-                set(Calendar.MONTH, month)
-                set(Calendar.DAY_OF_MONTH, dayOfMonth)
-            }
-            dateMillis = cal.timeInMillis
-        },
-        calendar.get(Calendar.YEAR),
-        calendar.get(Calendar.MONTH),
-        calendar.get(Calendar.DAY_OF_MONTH)
-    )
+    var isDateValid by remember { mutableStateOf(true) }
 
     var hasAdvance by remember { mutableStateOf(latestClaim?.hasAdvance ?: false) }
     var advanceAmountText by remember {
@@ -117,7 +95,9 @@ fun NewClaimDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
             ) {
                 // Banner showing that values are pre-filled based on the latest entered claim
                 if (latestClaim != null) {
@@ -168,35 +148,13 @@ fun NewClaimDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                OutlinedCard(
-                    onClick = { datePickerDialog.show() },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DateRange,
-                            contentDescription = "Fecha de la Rendición",
-                            tint = PrimaryBlue,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text("Fecha de la Rendición *", fontSize = 11.sp, color = Slate600)
-                            Text(
-                                text = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(dateMillis)),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = Slate900
-                            )
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text("Cambiar", fontSize = 12.sp, color = PrimaryBlue, fontWeight = FontWeight.Bold)
-                    }
-                }
+                ManualDateInputField(
+                    dateMillis = dateMillis,
+                    onDateMillisChange = { dateMillis = it },
+                    onValidationChange = { isDateValid = it },
+                    label = "Fecha de la Rendición *",
+                    testTag = "new_claim_date_input"
+                )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -330,7 +288,8 @@ fun NewClaimDialog(
                         onCreate(title, employeeName, selectedCompany, department, notes, hasAdvance, parsedAdvance, dateMillis)
                     }
                 },
-                enabled = title.isNotBlank() && selectedCompany.isNotBlank() && employeeName.isNotBlank() && (!hasAdvance || advanceAmountText.isNotBlank())
+                enabled = title.isNotBlank() && selectedCompany.isNotBlank() && employeeName.isNotBlank() && isDateValid && (!hasAdvance || advanceAmountText.isNotBlank()),
+                modifier = Modifier.testTag("create_claim_button")
             ) {
                 Text("Crear Rendición")
             }

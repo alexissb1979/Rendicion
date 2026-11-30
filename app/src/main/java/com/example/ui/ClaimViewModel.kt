@@ -121,8 +121,13 @@ class ClaimViewModel(application: Application) : AndroidViewModel(application) {
         _selectedClaimId.value = id
     }
 
+    private fun stripAccents(input: String): String {
+        val normalized = java.text.Normalizer.normalize(input, java.text.Normalizer.Form.NFD)
+        return normalized.replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "")
+    }
+
     private fun getEmployeeInitials(name: String): String {
-        val cleanName = name.trim()
+        val cleanName = stripAccents(name.trim())
         if (cleanName.isBlank()) return "XX"
         val words = cleanName.split("\\s+".toRegex()).filter { it.isNotBlank() }
         val initials = words.mapNotNull { word ->
@@ -131,6 +136,22 @@ class ClaimViewModel(application: Application) : AndroidViewModel(application) {
         return when {
             initials.isEmpty() -> "XX"
             else -> initials.joinToString("")
+        }
+    }
+
+    private fun getCompanyCode(company: String): String {
+        val cleanCompany = stripAccents(company.trim())
+        if (cleanCompany.isBlank()) return "EMP"
+        val legalSuffixes = setOf("SA", "SPA", "LTDA", "SRL", "EIRL", "CIA", "INC", "LLC")
+        val rawWords = cleanCompany.split("\\s+".toRegex())
+            .map { it.replace("[^A-Za-z0-9]".toRegex(), "").uppercase(Locale.ROOT) }
+            .filter { it.isNotBlank() }
+        if (rawWords.isEmpty()) return "EMP"
+        val meaningfulWords = rawWords.filterNot { it in legalSuffixes }.ifEmpty { rawWords }
+        return if (meaningfulWords.size == 1) {
+            meaningfulWords[0]
+        } else {
+            meaningfulWords.mapNotNull { it.firstOrNull() }.joinToString("")
         }
     }
 
@@ -147,13 +168,22 @@ class ClaimViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             val empName = employeeName.ifBlank { "Solicitante" }
-            val initials = getEmployeeInitials(empName)
-            val count = repository.getClaimCountByEmployee(empName)
-            var seq = count + 1
-            var candidateNumber = "REND-$initials-${String.format(Locale.ROOT, "%04d", seq)}"
+            val companyName = costCenter.ifBlank { "Antko" }
+            val empInitials = getEmployeeInitials(empName)
+            val companyCode = getCompanyCode(companyName)
+            val prefix = "REND-$empInitials-$companyCode-"
+
+            val count = repository.getClaimCountByEmployeeAndCompany(empName, companyName)
+            val existingNumbers = repository.getClaimNumbersWithPrefix(prefix)
+            val maxExistingSeq = existingNumbers.mapNotNull { number ->
+                number.removePrefix(prefix).toIntOrNull()
+            }.maxOrNull() ?: 0
+
+            var seq = maxOf(count + 1, maxExistingSeq + 1)
+            var candidateNumber = "$prefix${String.format(Locale.ROOT, "%03d", seq)}"
             while (repository.getClaimByNumber(candidateNumber) != null) {
                 seq++
-                candidateNumber = "REND-$initials-${String.format(Locale.ROOT, "%04d", seq)}"
+                candidateNumber = "$prefix${String.format(Locale.ROOT, "%03d", seq)}"
             }
             val newNumber = candidateNumber
 
@@ -161,7 +191,7 @@ class ClaimViewModel(application: Application) : AndroidViewModel(application) {
                 claimNumber = newNumber,
                 title = title.ifBlank { "Rendición de Gastos" },
                 employeeName = empName,
-                costCenter = costCenter.ifBlank { "Antko" },
+                costCenter = companyName,
                 department = department.ifBlank { "Administración" },
                 currency = "CLP",
                 dateMillis = dateMillis,
