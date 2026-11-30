@@ -93,6 +93,17 @@ class SettingsManager(context: Context) {
         }
     }
 
+    fun getLastEmployeeName(): String {
+        return prefs.getString("last_employee_name", "") ?: ""
+    }
+
+    fun setLastEmployeeName(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isNotBlank()) {
+            prefs.edit().putString("last_employee_name", trimmed).apply()
+        }
+    }
+
     fun resetToDefaults() {
         _companies.value = defaultCompanies
         saveList("companies", defaultCompanies)

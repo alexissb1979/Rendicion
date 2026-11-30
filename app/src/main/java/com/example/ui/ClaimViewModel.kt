@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -55,6 +56,7 @@ class ClaimViewModel(application: Application) : AndroidViewModel(application) {
     val selectedClaimId = _selectedClaimId.asStateFlow()
 
     val selectedClaim: StateFlow<ClaimWithItems?>
+    val latestClaim: StateFlow<ClaimEntity?>
 
     init {
         val dao = AppDatabase.getDatabase(application).claimDao()
@@ -95,6 +97,14 @@ class ClaimViewModel(application: Application) : AndroidViewModel(application) {
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = null
         )
+
+        latestClaim = rawClaims
+            .map { list -> list.maxByOrNull { it.claim.id }?.claim }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = null
+            )
     }
 
     fun setSearchQuery(query: String) {
@@ -201,6 +211,7 @@ class ClaimViewModel(application: Application) : AndroidViewModel(application) {
                 advanceAmount = advanceAmount
             )
             val newId = repository.insertClaim(claim)
+            settingsManager.setLastEmployeeName(empName)
             selectClaim(newId)
             onCreated(newId)
         }
